@@ -13,7 +13,7 @@ datas, binaries, hiddenimports = [], [], []
 # imageio_ffmpeg: pulls in the bundled ffmpeg binary as data, which the app
 # finds again at sys._MEIPASS/imageio_ffmpeg/binaries (see resolve_ffmpeg).
 # certifi: HTTPS certificates for the YouTube requests.
-for pkg in ("yt_dlp", "imageio_ffmpeg", "certifi"):
+for pkg in ("yt_dlp", "imageio_ffmpeg", "certifi", "pypdf"):
     d, b, h = collect_all(pkg)
     datas += d
     binaries += b

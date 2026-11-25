@@ -34,7 +34,7 @@ static const int ICON_Y = 277;
 static const int MODE_Y = 291;
 static const int NEXT_Y = 303;
 
-enum Screen : uint8_t { SC_NOW, SC_LIB, SC_SET, SC_PICK };
+enum Screen : uint8_t { SC_NOW, SC_LIB, SC_SET, SC_PICK, SC_BOOKS, SC_READ };
 static Screen scr = SC_NOW;
 static bool active = true;
 static bool needFull = true;
@@ -310,10 +310,18 @@ static void drawIconGear(int x, int y, uint16_t c) {            // 12x12 gear
   T.fillCircle(x + 6, y + 6, 1, C_BG);
 }
 
+static void drawIconBook(int x, int y, uint16_t c) {            // 14x11 open book
+  T.fillRect(x, y + 1, 6, 9, c);
+  T.fillRect(x + 8, y + 1, 6, 9, c);
+  T.fillRect(x + 6, y + 2, 2, 8, c);
+  T.drawFastHLine(x + 1, y + 4, 4, C_BG); T.drawFastHLine(x + 1, y + 7, 4, C_BG);
+  T.drawFastHLine(x + 9, y + 4, 4, C_BG); T.drawFastHLine(x + 9, y + 7, 4, C_BG);
+}
 static void npTop() {
   T.fillRect(0, 0, SCR_W, 18, C_BG);
   drawIconList(8, 5, C_DIM);
   drawIconGear(34, 3, C_DIM);
+  drawIconBook(60, 4, C_DIM);
   char b[16];
   if (Hal::clockValid()) { int h, m; Hal::clockGet(h, m); snprintf(b, sizeof(b), "%02d:%02d", h, m); c_clock = h * 60 + m; }
   else { strcpy(b, "--:--"); c_clock = -1; }
@@ -601,6 +609,7 @@ static void npRelease(int x, int y, bool tap) {
   if (!tap) return;
   if (inRect(x, y, 0, 0, 30, 24)) { go(SC_LIB); return; }
   if (inRect(x, y, 30, 0, 36, 24)) { go(SC_SET); return; }
+  if (inRect(x, y, 66, 0, 34, 24)) { go(SC_BOOKS); return; }
   if (inRect(x, y, ART_X, ART_Y, ART_W, ART_H)) { Player::toggle(); return; }
   if (inRect(x, y, 64, 270, 40, 21)) { Player::prev(); return; }
   if (inRect(x, y, 104, 270, 32, 21)) { Player::toggle(); return; }
@@ -703,6 +712,8 @@ static void libRelease(int x, int y, bool tap) {
     lib.lastStep = millis();
   }
 }
+
+#include "books_ui.h"
 
 // ================================================================== SETTINGS
 enum IType : uint8_t { I_SECTION, I_TOGGLE, I_CYCLE, I_SLIDER, I_ACTION, I_INFO, I_COLOR };
@@ -1044,8 +1055,8 @@ static void pickRelease(int x, int y, bool tap) {
 // ================================================================== navigation + dispatch
 static void go(Screen s) {
   if (s == scr) return;
-  bool wasList = (scr == SC_LIB || scr == SC_SET || scr == SC_PICK);
-  bool toList = (s == SC_LIB || s == SC_SET || s == SC_PICK);
+  bool wasList = (scr == SC_LIB || scr == SC_SET || scr == SC_PICK || scr == SC_BOOKS);
+  bool toList = (s == SC_LIB || s == SC_SET || s == SC_PICK || s == SC_BOOKS);
   scr = s;
   needFull = true;
   if (wasList && !toList) sprRelease();                   // give the 19 KB back while playing
@@ -1062,6 +1073,10 @@ static void go(Screen s) {
   } else if (s == SC_PICK) {
     pick.setCount(Player::scanCount(), PICK_ROWH);
     pick.pos = 0; pick.vel = 0; pick.kinetic = false; pick.pressed = -1;
+  } else if (s == SC_BOOKS) {
+    bkEnter();
+  } else if (s == SC_READ) {
+    // opened by bkOpen(); rdFull() draws the page
   } else {
     npLastCur = -2;                                       // force a meta refresh
   }
@@ -1069,15 +1084,18 @@ static void go(Screen s) {
 
 static void dispatchPress(int x, int y) {
   switch (scr) { case SC_NOW: npPress(x, y); break; case SC_LIB: libPress(x, y); break;
-                 case SC_SET: setPress(x, y); break; case SC_PICK: pickPress(x, y); break; }
+                 case SC_SET: setPress(x, y); break; case SC_PICK: pickPress(x, y); break;
+                 case SC_BOOKS: bkPress(x, y); break; case SC_READ: rdPress(x, y); break; }
 }
 static void dispatchMove(int x, int y) {
   switch (scr) { case SC_NOW: npMove(x, y); break; case SC_LIB: libMove(x, y); break;
-                 case SC_SET: setMove(x, y); break; case SC_PICK: pickMove(x, y); break; }
+                 case SC_SET: setMove(x, y); break; case SC_PICK: pickMove(x, y); break;
+                 case SC_BOOKS: bkMove(x, y); break; case SC_READ: rdMove(x, y); break; }
 }
 static void dispatchRelease(int x, int y, bool tap) {
   switch (scr) { case SC_NOW: npRelease(x, y, tap); break; case SC_LIB: libRelease(x, y, tap); break;
-                 case SC_SET: setRelease(x, y, tap); break; case SC_PICK: pickRelease(x, y, tap); break; }
+                 case SC_SET: setRelease(x, y, tap); break; case SC_PICK: pickRelease(x, y, tap); break;
+                 case SC_BOOKS: bkRelease(x, y, tap); break; case SC_READ: rdRelease(x, y, tap); break; }
 }
 
 static void dlgTouch(int x, int y) {                      // modal: only its buttons react
@@ -1127,7 +1145,7 @@ void UI::setActive(bool on) {
 }
 
 int UI::idleDelayMs() {
-  if (G.down || lib.kinetic || setv.kinetic || pick.kinetic) return 3;
+  if (G.down || lib.kinetic || setv.kinetic || pick.kinetic || bookList.kinetic) return 3;
   return 8;
 }
 
@@ -1144,6 +1162,8 @@ void UI::update() {
       case SC_LIB:  libFull(); break;
       case SC_SET:  setFull(); break;
       case SC_PICK: pickFull(); break;
+      case SC_BOOKS: bkFull(); break;
+      case SC_READ: rdFull(); break;
     }
     if (dlg.open) { drawDlg(); dlgDrawPending = false; }
     if (toastShown) drawToast();
@@ -1161,6 +1181,8 @@ void UI::update() {
     case SC_LIB:  libTick(now); break;
     case SC_SET:  setTick(now); break;
     case SC_PICK: pickTick(now); break;
+    case SC_BOOKS: bkTick(now); break;
+    case SC_READ: rdTick(now); break;
   }
 
   if (toastShown && now > toastUntil) { toastShown = false; needFull = true; }

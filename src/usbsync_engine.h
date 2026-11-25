@@ -88,6 +88,8 @@ static inline bool validPath(const char* p, const char* prefix, const char* ext)
   return l > strlen(prefix) + 4 && l < (size_t)PATH_MAX_LEN - 8 && !strncmp(p, prefix, strlen(prefix)) &&
          !strstr(p, "..") && !strstr(p, "//") && okChars(p) && endsCI(p, ext);
 }
+// reader books live directly in /books (no sub-folders): <name>.mpb
+static inline bool validBook(const char* p) { return validPath(p, "/books/", ".mpb") && !strchr(p + 7, '/'); }
 
 class Engine {
  public:
@@ -254,7 +256,8 @@ class Engine {
         path[pl8] = 0;
         bool song = validPath(path, "/music/", ".mp3");
         bool cover = validPath(path, "/art/", ".cov");
-        if (!song && !cover) { fail(cmd, E_PATH, "path not allowed"); break; }
+        bool book = validBook(path);        // reader books made by MyPod Sync
+        if (!song && !cover && !book) { fail(cmd, E_PATH, "path not allowed"); break; }
         abortPut();
         mkdirs(path);
         strlcpy(putPath_, path, sizeof(putPath_));
@@ -311,7 +314,8 @@ class Engine {
 
       case CMD_LIST: {
         uint32_t count = 0;
-        if (sdOk) listDir("/music", 3, count);
+        if (len >= 1 && pl[0] == 1) { if (sdOk) listBooks(count); }          // payload 1 = books, none/0 = songs
+        else if (sdOk) listDir("/music", 3, count);
         uint8_t b[4]; wr32(b, count);
         send(R_LISTDONE, b, 4);
         break;
@@ -322,9 +326,19 @@ class Engine {
         if (len == 0 || len >= PATH_MAX_LEN) { fail(cmd, E_PATH, "bad path"); break; }
         memcpy(path, pl, len);
         path[len] = 0;
-        if (!validPath(path, "/music/", ".mp3")) { fail(cmd, E_PATH, "path not allowed"); break; }
+        bool isBook = validBook(path);
+        if (!validPath(path, "/music/", ".mp3") && !isBook) { fail(cmd, E_PATH, "path not allowed"); break; }
         if (!SD.exists(path)) { fail(cmd, E_PATH, "no such file"); break; }
         if (!SD.remove(path)) { fail(cmd, E_SD, "delete failed (file busy on the card?)"); break; }
+        if (isBook) {                                          // also drop the saved reading position
+          char bm[PATH_MAX_LEN];
+          strlcpy(bm, path, sizeof(bm));
+          size_t bl = strlen(bm);
+          strcpy(bm + bl - 4, ".bm");
+          SD.remove(bm);
+          ack(cmd);
+          break;
+        }
         char cp[40];
         artCachePath(path, cp, sizeof(cp));   // cover removal is best effort: fine if it already went
         SD.remove(cp);
@@ -341,6 +355,47 @@ class Engine {
 
       default: fail(cmd, E_CMD, "unknown command"); break;
     }
+  }
+
+  // /books/*.mpb -> one R_LISTENT per book: [size u32][pages u16][pathlen u8][path][title utf-8]
+  void listBooks(uint32_t& count) {
+    File d = SD.open("/books");
+    if (!d) return;
+    if (!d.isDirectory()) { d.close(); return; }
+    for (;;) {
+      File e = d.openNextFile();
+      if (!e) break;
+      const char* nm = e.name();
+      if (nm[0] == '.' || e.isDirectory() || !endsCI(nm, ".mpb")) { e.close(); continue; }
+      String p = e.path();
+      uint32_t sz = (uint32_t)e.size();
+      e.close();
+      if (p.length() >= PATH_MAX_LEN - 8) continue;
+      uint16_t pages = 0;
+      char title[96] = "";
+      File f = SD.open(p.c_str(), FILE_READ);
+      if (f) {
+        uint8_t h[120];
+        int n = f.read(h, sizeof(h));
+        f.close();
+        if (n == (int)sizeof(h) && !memcmp(h, "MPBK", 4)) {
+          uint32_t pg = rd32(h + 12);
+          pages = pg > 65535 ? 65535 : (uint16_t)pg;
+          memcpy(title, h + 24, 95);
+          title[95] = 0;
+        }
+      }
+      uint8_t b[7 + PATH_MAX_LEN + 96];
+      size_t pl8 = p.length(), tl = strlen(title);
+      wr32(b, sz);
+      b[4] = pages & 0xFF; b[5] = pages >> 8;
+      b[6] = (uint8_t)pl8;
+      memcpy(b + 7, p.c_str(), pl8);
+      memcpy(b + 7 + pl8, title, tl);
+      send(R_LISTENT, b, (uint16_t)(7 + pl8 + tl));
+      count++;
+    }
+    d.close();
   }
 
   void listDir(const char* dir, int depth, uint32_t& count) {

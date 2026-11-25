@@ -14,6 +14,7 @@ from tkinter import filedialog, messagebox, ttk
 import mypod_proto as P
 import mypod_media as M
 import mypod_yt as YT
+import mypod_books_tab as BKT
 from mypod_batch import run_batch, human
 
 APP = "MyPod Sync"
@@ -197,6 +198,9 @@ class App(tk.Tk):
             self.dev_tree.heading(c, text=t)
             self.dev_tree.column(c, width=w, anchor="w")
         self.dev_tree.pack(fill="both", expand=True, pady=6)
+
+        # --- tab 4: books for the pod's reader (EPUB / PDF / TXT -> pages)
+        BKT.add_books_tab(self, nb)
 
     # ------------------------------------------------------------------ helpers
     def say(self, text):

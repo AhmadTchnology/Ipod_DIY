@@ -96,6 +96,25 @@ class File {
     return fp || dp;
 #endif
   }
+  bool seek(uint32_t pos) {
+#ifdef _WIN32
+    if (fh == INVALID_HANDLE_VALUE) return false;
+    LARGE_INTEGER off; off.QuadPart = pos;
+    return SetFilePointerEx(fh, off, nullptr, FILE_BEGIN) != 0;
+#else
+    return fp && fseek(fp, pos, SEEK_SET) == 0;
+#endif
+  }
+  int read(uint8_t* b, size_t n) {
+#ifdef _WIN32
+    if (fh == INVALID_HANDLE_VALUE) return 0;
+    DWORD got = 0;
+    DWORD want = n > 0xFFFFFFFFu ? 0xFFFFFFFFu : (DWORD)n;
+    return ReadFile(fh, b, want, &got, nullptr) ? (int)got : 0;
+#else
+    return fp ? (int)fread(b, 1, n, fp) : 0;
+#endif
+  }
   size_t write(const uint8_t* b, size_t n) {
 #ifdef _WIN32
     if (fh == INVALID_HANDLE_VALUE) return 0;

@@ -323,6 +323,31 @@ battery gauge needs an external divider · USB sync sends one file at a time.
 Released under the [MIT License](LICENSE). The vendored libraries keep their
 upstream licenses — see the license files inside `lib/`.
 
+## Books (read EPUB / PDF / TXT while listening)
+
+The pod has a small reader: the **book icon** next to the list and gear icons on the Now Playing screen opens
+the book list; tap a book to read. The music keeps playing, and the header shows the current song with a
+play/pause button (tap it).
+
+* **Reading:** tap the right two thirds of the page (or swipe left) for the next page, tap the left third (or
+  swipe right) for the previous one. Drag or tap the progress bar at the bottom to jump anywhere; the page number
+  sits above the bar. Right-to-left books (Arabic, Hebrew) turn the other way. The position of every book is saved
+  (`/books/<name>.bm`) and the book list shows your progress.
+* **Adding books:** MyPod Sync -> *Books* tab -> add EPUB / PDF / TXT / HTML files, choose a text size, *Convert &
+  send to iPod*. Use *Preview a page* first if you like.
+* **How it works:** the pod can't parse PDF/EPUB (the Bluetooth stack needs the RAM), so the PC lays the book out and
+  renders every page as a 240x282 picture of 16 ink levels (`.mpb` file in `/books`, format in `src/books_core.h`).
+  The pod only streams one page at a time from the card (about 3.6 KB of temporary RAM, ~1.5 KB static, no extra
+  load on the Bluetooth heap) and tints it with the current theme, so dark themes read light-on-dark.
+  Any language works, including Arabic (the PC shapes the text; Pillow with libraqm is used, or
+  `pip install arabic-reshaper python-bidi` as a fallback).
+* **Limits:** text only (pictures are skipped); PDFs must contain real text (scanned pages need OCR first); the text
+  size is fixed when a book is converted; about 34 KB per page on the card (a 300-page novel is roughly 10 MB);
+  the list shows up to 24 books.
+* **Code:** `src/books_core.h` (format, tested on the PC), `src/books_ui.h` (screens, included by `ui.cpp`; the
+  hooks in `ui.cpp` are about 20 lines), `pc_sync/mypod_books.py` (converter), `pc_sync/mypod_books_tab.py` (GUI tab),
+  `/books/*.mpb` handling in `src/usbsync_engine.h`. Tests: `python pc_sync/tests/test_books.py`.
+
 ## Album covers
 
 The Now Playing screen shows a 200x200 cover from `/art/<hash>.cov` on the SD card (the hash is

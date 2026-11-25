@@ -126,3 +126,11 @@ most boards. If the faster speed does not work the program falls back by itself.
 
 `python tests/test_roundtrip.py` compiles the pod's real protocol code (`../src/usbsync_engine.h`) for the PC and
 runs the transfer code against it (lost packets, corrupted frames, bad paths, covers, cancel ...). Needs `g++`.
+
+## Books tab (reader)
+Add EPUB / PDF / TXT / HTML books, pick a text size (small 13 px, medium 15 px, large 17 px), optionally choose a
+font file, and press *Convert & send to iPod*. The PC lays the book out and sends it as page pictures (`/books/*.mpb`),
+so the pod needs no PDF/EPUB support and any language works. *Preview a page* shows how a page will look.
+The lower list shows the books on the pod (with page counts) and can delete them. On the pod, open them with the book
+icon on the Now Playing screen. Needs `pip install pypdf` for PDFs (EPUB and TXT work without it). PDFs must contain real
+text; pictures in books are skipped.

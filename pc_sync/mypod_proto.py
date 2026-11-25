@@ -266,6 +266,24 @@ class Device:
             elif rcmd == R_ERROR:
                 raise DeviceError(rpl[1] if len(rpl) > 1 else 0, rpl[2:].decode("ascii", "replace"))
 
+    def list_books(self):
+        """Books in /books on the pod: [{path, size, pages, title}]. (Older firmware ignores the request and
+        answers with songs, which are filtered out here.)"""
+        self._send(CMD_LIST, b"\x01")
+        books = []
+        while True:
+            rcmd, rpl = self._next_frame(15)
+            if rcmd == R_LISTENT and len(rpl) > 7:
+                size, pages, plen = struct.unpack("<IHB", rpl[:7])
+                path = rpl[7:7 + plen].decode("ascii", "replace")
+                if path.startswith("/books/"):
+                    books.append({"path": path, "size": size, "pages": pages,
+                                  "title": rpl[7 + plen:].decode("utf-8", "replace")})
+            elif rcmd == R_LISTDONE:
+                return books
+            elif rcmd == R_ERROR:
+                raise DeviceError(rpl[1] if len(rpl) > 1 else 0, rpl[2:].decode("ascii", "replace"))
+
     def delete(self, dev_path):
         self.request(CMD_DELETE, dev_path.encode("utf-8"), timeout=10)
 

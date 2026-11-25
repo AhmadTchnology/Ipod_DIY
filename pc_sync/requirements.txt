@@ -5,3 +5,5 @@ yt-dlp>=2026.10.26        # YouTube search + download (update it when YouTube ch
 imageio-ffmpeg>=0.5       # bundles a ready-made ffmpeg binary if none is on the PATH
 # optional, makes Arabic / Cyrillic / CJK titles readable on the iPod's ASCII-only font:
 unidecode>=1.3
+# books tab (PDF text extraction; EPUB and TXT need nothing extra):
+pypdf>=4.0
