@@ -1055,6 +1055,7 @@ static void pickRelease(int x, int y, bool tap) {
 // ================================================================== navigation + dispatch
 static void go(Screen s) {
   if (s == scr) return;
+  Hal::holdAwake(s == SC_READ);                           // reading: keep the screen on; every other screen uses the Settings timeout
   bool wasList = (scr == SC_LIB || scr == SC_SET || scr == SC_PICK || scr == SC_BOOKS);
   bool toList = (s == SC_LIB || s == SC_SET || s == SC_PICK || s == SC_BOOKS);
   scr = s;

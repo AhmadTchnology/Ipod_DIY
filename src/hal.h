@@ -14,6 +14,9 @@ namespace Hal {
   void screenOn();
   bool isScreenOn();
   void deepSleep();
+  // While held (the book reader is open) the screen never times out and auto power-off is paused.
+  // Everywhere else the timeouts from Settings apply as usual.
+  void holdAwake(bool on);
 
   // Touch with wake-swallow: the touch that wakes a dark screen is never delivered.
   bool readTouch(int16_t& x, int16_t& y);

@@ -341,9 +341,15 @@ play/pause button (tap it).
   load on the Bluetooth heap) and tints it with the current theme, so dark themes read light-on-dark.
   Any language works, including Arabic (the PC shapes the text; Pillow with libraqm is used, or
   `pip install arabic-reshaper python-bidi` as a fallback).
-* **Limits:** text only (pictures are skipped); PDFs must contain real text (scanned pages need OCR first); the text
-  size is fixed when a book is converted; about 34 KB per page on the card (a 300-page novel is roughly 10 MB);
-  the list shows up to 24 books.
+* **Pictures:** images in EPUB, PDF and HTML books are placed exactly where the book has them (a cover, a figure between
+  two paragraphs ...), scaled down to fit the page (never enlarged) and shown in 16 gray levels with dithering, in every
+  theme. Tiny decorations, logos repeated on every PDF page and full-page scans behind a text layer are left out. A
+  page can hold up to 4 pictures; one that does not fit in the space left moves to the next page.
+* **Screen:** while the reader is open the screen never times out and auto power-off is paused; on every other screen the
+  timeouts from Settings apply as usual (the countdown starts when you leave the reader).
+* **Limits:** PDFs must contain real text (scanned pages need OCR first); the text size is fixed when a book is
+  converted; a page takes about 34 KB on the card (a 300-page novel is roughly 10 MB); the list shows up to 24 books.
+  Books with pictures need this firmware; books without pictures also open on the previous one.
 * **Code:** `src/books_core.h` (format, tested on the PC), `src/books_ui.h` (screens, included by `ui.cpp`; the
   hooks in `ui.cpp` are about 20 lines), `pc_sync/mypod_books.py` (converter), `pc_sync/mypod_books_tab.py` (GUI tab),
   `/books/*.mpb` handling in `src/usbsync_engine.h`. Tests: `python pc_sync/tests/test_books.py`.

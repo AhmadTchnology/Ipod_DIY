@@ -262,8 +262,9 @@ static void rdFooter(uint32_t shown) {
 
 static void rdDrawPage() {
   using namespace BooksCore;
-  uint16_t pal[16];
+  uint16_t pal[16], gpal[16];
   makePalette(C_BG, C_TXT, pal);                              // follows the theme (light text on dark, etc.)
+  grayPalette(gpal);                                          // pictures keep their own grays
   const int w = rd.info.w, h = rd.info.h, rb = w / 2;
   int br = 6;                                                 // rows per SD read / SPI burst
   size_t need = (size_t)br * rb + (size_t)br * w * 2;
@@ -277,8 +278,14 @@ static void rdDrawPage() {
   uint16_t* px = (uint16_t*)(blk + br * rb);                  // br*rb is even: 2-byte aligned
   char path[48];
   bkPath(rd.file, path, sizeof(path));
+  PageRec rec;                                                // picture rectangles (version-2 books)
   Library::sdEnter();
   File f = SD.open(path, FILE_READ);
+  if (f && rd.info.recBytes) {
+    uint8_t rb[REC_BYTES];
+    f.seek(pageOffset(rd.info, rd.page));
+    if (f.read(rb, sizeof(rb)) == (int)sizeof(rb)) parsePageRec(rb, rd.info, rec);
+  }
   Library::sdExit();
   bool oldSwap = T.getSwapBytes();
   T.setSwapBytes(true);
@@ -292,7 +299,8 @@ static void rdDrawPage() {
       Library::sdExit();
     }
     if (n != want) memset(src, 0, want);                       // damaged / short file: blank rows, never garbage
-    expandRows(src, rows, w, pal, px);
+    if (rec.n) expandRowsMixed(src, rows, w, r, rec, pal, gpal, px);
+    else expandRows(src, rows, w, pal, px);
     T.pushImage(0, RD_HDR + r, w, rows, px);
   }
   if (h < SCR_H - RD_HDR - RD_FTR) T.fillRect(0, RD_HDR + h, SCR_W, SCR_H - RD_HDR - RD_FTR - h, C_BG);

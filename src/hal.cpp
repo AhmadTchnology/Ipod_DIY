@@ -15,6 +15,7 @@ TFT_eSPI tft = TFT_eSPI();
 
 static bool scrOn = true;
 static uint32_t lastTouch = 0, lastActive = 0;
+static bool holdOn = false;                      // reader open: no screen timeout, no auto power-off
 static int curPct = 0;
 static float ldrAvg = -1;
 
@@ -147,9 +148,15 @@ void deepSleep() {
   esp_deep_sleep_start();
 }
 
+void holdAwake(bool on) {
+  holdOn = on;
+  if (on) lastTouch = lastActive = millis();       // leaving the reader later starts the normal countdown from here
+}
+
 void tick() {
   uint32_t now = millis();
   if (Player::active()) lastActive = now;
+  if (holdOn) lastTouch = lastActive = now;        // keeps both timers from ever expiring while reading
 
   if (scrOn) {
     uint16_t to = TIMEOUT_SEC[S.timeoutIdx];

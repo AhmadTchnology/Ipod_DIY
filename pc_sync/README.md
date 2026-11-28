@@ -133,4 +133,4 @@ font file, and press *Convert & send to iPod*. The PC lays the book out and send
 so the pod needs no PDF/EPUB support and any language works. *Preview a page* shows how a page will look.
 The lower list shows the books on the pod (with page counts) and can delete them. On the pod, open them with the book
 icon on the Now Playing screen. Needs `pip install pypdf` for PDFs (EPUB and TXT work without it). PDFs must contain real
-text; pictures in books are skipped.
+text. Pictures in the book are placed where the book has them (grayscale, never enlarged); *Preview a page* shows one.

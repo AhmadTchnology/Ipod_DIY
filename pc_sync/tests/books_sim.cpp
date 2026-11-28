@@ -151,6 +151,11 @@ int main(int argc, char** argv) {
   printf("MARK expected=%d got=%d\n", mid, m.mark == 0xFFFFFFFFu ? -1 : (int)m.mark);
   bkOpen(0);
   printf("RESUMED page=%u\n", (unsigned)rd.page);
+  for (uint32_t p = 0; p < rd.info.pages && p < 80; p++) {          // every page, picture pages included
+    rd.page = p;
+    rdDrawPage();
+    printf("PAGEHASH %u %08x\n", (unsigned)p, fnvRows(RD_HDR, RD_HDR + 282));
+  }
   // a damaged file must not crash or draw garbage
   return 0;
 }

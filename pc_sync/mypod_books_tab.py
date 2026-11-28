@@ -71,7 +71,8 @@ def add_books_tab(app, nb):
     ttk.Button(row2, text="Choose font file...", command=lambda: choose_font()).pack(side="left")
     ttk.Button(row2, text="Automatic", command=lambda: choose_font(reset=True)).pack(side="left", padx=4)
     ttk.Label(opt, text="The pod shows pages as pictures made here on the PC, so any language works. The text size is fixed "
-                        "when the book is converted. Pictures inside books are skipped (text only).",
+                        "when the book is converted. Pictures inside books are placed where the book has them, in 16 gray levels "
+                        "(never enlarged; tiny decorations, logos repeated on every page and full-page scans are left out).",
               foreground="#777", wraplength=820, justify="left").pack(anchor="w", pady=(4, 0))
 
     btns = ttk.Frame(tab)
@@ -149,9 +150,10 @@ def add_books_tab(app, nb):
             try:
                 book = BK.read_book(it["path"])
                 pages, rtl, fonts = BK.layout(book, size, font)
-                idx = 1 if len(pages) > 1 else 0
-                img = BK.page_to_image(BK.render_page(pages[idx], fonts))
-                app.q.put(("bk_preview", img, f"{book['title']} - page {idx + 1} of {len(pages)}"))
+                idx = next((i for i, ops in enumerate(pages) if any(op[0] == "IMG" for op in ops)),   # show a page with a picture if there is one
+                           1 if len(pages) > 1 else 0)
+                data, rects = BK.render_page_ex(pages[idx], fonts)
+                app.q.put(("bk_preview", BK.page_rgb(data, rects), f"{book['title']} - page {idx + 1} of {len(pages)}"))
             except Exception as e:
                 app.q.put(("error", f"Preview failed: {e}"))
         threading.Thread(target=work, daemon=True).start()
@@ -166,9 +168,7 @@ def add_books_tab(app, nb):
         win = tk.Toplevel(app)
         win.title(caption)
         st.preview_win = win
-        bg, fg = (16, 16, 20), (232, 232, 236)           # dark theme, as on the pod
-        rgb = Image.merge("RGB", [img.point(lambda v, a=bg[i], b=fg[i]: int(a + (b - a) * v / 255)) for i in range(3)])
-        rgb = rgb.resize((rgb.width * 2, rgb.height * 2), Image.LANCZOS)
+        rgb = img.resize((img.width * 2, img.height * 2), Image.LANCZOS)      # img is already what the pod shows (dark theme)
         st.photo = ImageTk.PhotoImage(rgb)
         ttk.Label(win, image=st.photo).pack(padx=8, pady=8)
         ttk.Label(win, text=caption + "\n(the pod shows this in its current theme colours)", foreground="#555").pack(pady=(0, 8))
@@ -210,7 +210,9 @@ def add_books_tab(app, nb):
                     sent += 1
                     note = []
                     if info["images"]:
-                        note.append(f"{info['images']} picture(s) skipped")
+                        note.append(f"{info['images']} picture(s) included")
+                    if info.get("images_skipped"):
+                        note.append(f"{info['images_skipped']} picture(s) left out (too small, missing or unsupported)")
                     if info["rtl"]:
                         note.append("right-to-left book")
                     app.say(f"'{info['title']}': {info['pages']} pages, {_human(info['bytes'])}" + (" (" + ", ".join(note) + ")" if note else ""))
